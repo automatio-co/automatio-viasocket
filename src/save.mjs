@@ -1,0 +1,10 @@
+import { agent, call, ORG } from "./api.mjs";
+import { plug, connection, components, actions } from "./plug.mjs";
+import { writeFileSync } from "node:fs";
+const show = (n, r) => { const it = r.data?.items?.[0]; console.log(n, r.status, it?.outcome ?? r.data?.code ?? "", JSON.stringify(it?.refs ?? {}), JSON.stringify(it?.facts ?? {}), JSON.stringify([...(it?.warnings ?? []), ...(r.data?.warnings ?? []), ...(r.data?.errors ?? [])]).slice(0, 900), it ? "" : r.message ?? r.raw); if (!it || it.outcome === "failed") process.exit(1); return it; };
+const p = show("plug", await agent("POST", "", plug)); const id = p.refs.pluginId;
+const c = show("connection", await agent("PUT", `/${id}/connection`, { ...connection, ...(process.argv[2] ? { connectionId: process.argv[2] } : {}) }));
+for (const x of components) show(x.name, await agent("PUT", `/${id}/components`, x));
+const refs = {};
+for (const a of actions) refs[a.key] = show(a.key, await agent("PUT", `/${id}/actions`, { ...a, connectionId: c.refs.connectionId })).refs;
+writeFileSync(new URL("../refs.json", import.meta.url), JSON.stringify({ org: ORG, plugin: id, connection: c.refs.connectionId, refs }, null, 1));
